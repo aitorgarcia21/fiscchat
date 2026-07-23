@@ -1,39 +1,53 @@
-import { Landmark, MessageSquareText, Search, WifiOff, Wallet, UserX, TriangleAlert } from "lucide-react"
+import {
+  Landmark,
+  MessageSquareText,
+  Search,
+  WifiOff,
+  Wallet,
+  UserX,
+  Briefcase,
+  Scale,
+} from "lucide-react";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { coverageSummaryLine } from "@/data/corpus/currency";
 
 const highlights = [
   {
     icon: MessageSquareText,
-    title: "Assistant conversationnel",
-    text: "Posez vos questions en langage courant : FiscChat vous répond en français clair, avec des renvois vers les textes officiels.",
+    title: "Vrai chat multi-tours",
+    text: "Relances, mémoire de fil, réponses structurées — pas un simple moteur de FAQ.",
+  },
+  {
+    icon: Briefcase,
+    title: "Particulier & Pro",
+    text: "Deux profils : pédagogie côté particulier, revue de dossier (textes · JP · arbitrages) côté pro.",
+  },
+  {
+    icon: Scale,
+    title: "Textes + JP + optimisations",
+    text: "Ancres CGI/LPF scellées (IFG), décisions ECLI, playbooks d’arbitrages légaux fréquents.",
   },
   {
     icon: Search,
-    title: "Recherche locale, sans IA générative",
-    text: "Aucune API, aucune IA générative : un moteur de recherche local interroge une base de connaissances issue du CGI et du BOFiP, rédigée et datée par des humains.",
+    title: "Sans LLM cloud",
+    text: "Recherche locale + composition ancrée. Aucune question envoyée à une API d’IA.",
   },
   {
     icon: WifiOff,
     title: "Hors-ligne après chargement",
-    text: "Une fois la page chargée, tout fonctionne dans votre navigateur. Vous pouvez couper le réseau : FiscChat continue de répondre.",
+    text: "PWA : une fois chargé, le chat fonctionne sans réseau.",
   },
   {
     icon: Wallet,
-    title: "Gratuit",
-    text: "Aucun abonnement, aucun paiement, aucune fonctionnalité cachée.",
+    title: "Gratuit, sans compte",
+    text: "Pas d’abonnement, pas d’e-mail, conversations en localStorage uniquement.",
   },
-  {
-    icon: UserX,
-    title: "Sans compte",
-    text: "Pas d'inscription, pas d'e-mail, pas de mot de passe : vous utilisez l'outil immédiatement et anonymement.",
-  },
-]
+];
 
 export function AboutPanel() {
   return (
     <div className="w-full max-w-2xl space-y-6 rounded-2xl bg-[#FAF7F2] p-6 text-[#26211B] sm:p-8">
-      {/* En-tête */}
       <header className="flex items-start gap-4">
         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#1F5C4B] text-[#FAF7F2] shadow-sm">
           <Landmark className="h-6 w-6" aria-hidden="true" />
@@ -41,62 +55,45 @@ export function AboutPanel() {
         <div className="space-y-1">
           <h2 className="text-xl font-semibold tracking-tight">À propos de FiscChat</h2>
           <p className="text-sm leading-relaxed text-[#26211B]/70">
-            Un assistant conversationnel entièrement dédié à la fiscalité française des particuliers
-            et des entreprises.
+            Assistant fiscalité française pour <strong>particuliers</strong> et{" "}
+            <strong>professionnels</strong>.
           </p>
         </div>
       </header>
 
-      {/* Présentation */}
       <p className="text-sm leading-relaxed">
-        FiscChat est un assistant de <strong>recherche documentaire</strong> spécialisé dans le Code
-        général des impôts (CGI) et la doctrine administrative BOFiP. Contrairement aux chatbots
-        classiques, il <strong>n'utilise aucune API ni aucune IA générative</strong> : ses réponses
-        proviennent exclusivement d'une base de connaissances rédigée, vérifiée et datée, qu'un
-        moteur de recherche local interroge directement dans votre navigateur.
+        FiscChat vise à répondre aux questions fiscales FR en s’appuyant sur le{" "}
+        <strong>CGI</strong>, le <strong>LPF</strong>, la doctrine et la{" "}
+        <strong>jurisprudence</strong> (ancres scellées), et à proposer des{" "}
+        <strong>optimisations / arbitrages</strong> déjà documentés — sans inventer de règle ni
+        de holding JP.
       </p>
 
-      {/* Points forts */}
+      <p className="rounded-xl border border-[#E7E0D6] bg-white px-3 py-2 text-xs text-[#26211B]/60">
+        {coverageSummaryLine()}
+      </p>
+
       <div className="grid gap-3 sm:grid-cols-2">
         {highlights.map(({ icon: Icon, title, text }) => (
-          <Card
-            key={title}
-            className="rounded-2xl border-[#E7E0D6] bg-white shadow-sm"
-          >
-            <CardHeader className="flex-row items-center gap-3 space-y-0 p-4 pb-2">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#1F5C4B]/10 text-[#1F5C4B]">
-                <Icon className="h-4 w-4" aria-hidden="true" />
+          <Card key={title} className="border-[#E7E0D6] bg-white shadow-sm">
+            <CardHeader className="flex flex-row items-center gap-3 space-y-0 pb-2">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1F5C4B]/10 text-[#1F5C4B]">
+                <Icon className="h-4 w-4" />
               </div>
               <CardTitle className="text-sm font-semibold">{title}</CardTitle>
             </CardHeader>
-            <CardContent className="p-4 pt-0 text-xs leading-relaxed text-[#26211B]/70">
+            <CardContent className="text-xs leading-relaxed text-[#26211B]/70">
               {text}
             </CardContent>
           </Card>
         ))}
       </div>
 
-      {/* Avertissement */}
-      <div
-        role="alert"
-        className="flex items-start gap-3 rounded-2xl border border-[#C4553B]/30 bg-[#C4553B]/10 p-4"
-      >
-        <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0 text-[#C4553B]" aria-hidden="true" />
-        <p className="text-sm font-medium leading-relaxed text-[#26211B]">
-          FiscChat est un outil d'information. Il ne remplace pas un conseil fiscal professionnel
-          ni l'administration. Vérifiez toujours sur les sources officielles.
-        </p>
-      </div>
-
-      {/* Version */}
-      <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E7E0D6] pt-4 text-xs text-[#26211B]/60">
-        <span>
-          FiscChat — version <strong className="text-[#1F5C4B]">1.0</strong>
-        </span>
-        <span>
-          Base de connaissances mise à jour : <strong className="text-[#1F5C4B]">juillet 2026</strong>
-        </span>
-      </footer>
+      <p className="flex items-start gap-2 text-xs leading-relaxed text-[#26211B]/55">
+        <UserX className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+        Outil d’information uniquement — ne constitue pas un conseil fiscal personnalisé ni un
+        avis d’avocat.
+      </p>
     </div>
-  )
+  );
 }

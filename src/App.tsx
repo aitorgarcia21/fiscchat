@@ -16,12 +16,19 @@ import {
 
 import type { ChatMessageData } from "@/types/kb";
 import { useConversations } from "@/hooks/useConversations";
-import { searchKb, getSuggestedQuestions } from "@/lib/search";
+import { answerChat } from "@/lib/chat/engine";
+import {
+  loadAudience,
+  saveAudience,
+  suggestionsForAudience,
+  type Audience,
+} from "@/lib/chat/audience";
 import { ChatMessage } from "@/components/chat/ChatMessage";
 import { ChatInput } from "@/components/chat/ChatInput";
 import { Sidebar } from "@/components/chat/Sidebar";
 import { SuggestionChips } from "@/components/chat/SuggestionChips";
 import { TypingIndicator } from "@/components/chat/TypingIndicator";
+import { AudienceToggle } from "@/components/chat/AudienceToggle";
 import {
   AboutPanel,
   HelpPanel,
@@ -35,15 +42,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { coverageSummaryLine } from "@/data/corpus/currency";
 
 /**
- * App — FiscChat, assistant fiscalité française 100 % local.
- *
- * Layout : sidebar des conversations à gauche, colonne principale avec
- * en-tête (panneaux À propos / Sources / Confidentialité / Aide en Dialog),
- * zone de chat scrollable et ChatInput collé en bas.
- * Aucun appel réseau : les réponses proviennent du moteur de recherche
- * local TF-IDF (searchKb) sur la base CGI/BOFiP embarquée.
+ * App — FiscChat goal v1 : Particulier + Pro, multi-domaines,
+ * textes scellés · JP · optimisations · chat multi-tours · 100 % local.
  */
 
 type PanelId = "about" | "sources" | "privacy" | "help";
@@ -72,19 +75,6 @@ function newId(): string {
   return `msg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-const NO_RESULT_MESSAGE = [
-  "Je n'ai pas trouvé de fiche correspondant à cette question.",
-  "",
-  "**Quelques pistes pour reformuler :**",
-  "- utilisez des mots-clés précis : « barème », « TVA », « donation », « abattement », « crédit d'impôt », « délai de reprise »… ;",
-  "- restez simple et factuel, comme si vous posiez la question à un guichet des impôts ;",
-  "- un seul sujet par message fonctionne mieux.",
-  "",
-  "**Et si le doute persiste, les recours officiels :**",
-  "- le **0 809 401 401** (service gratuit + prix de l'appel), du lundi au vendredi ;",
-  "- la **messagerie sécurisée** de votre espace particulier sur [impots.gouv.fr](https://www.impots.gouv.fr).",
-].join("\n");
-
 export default function App(): JSX.Element {
   const {
     conversations,
@@ -99,11 +89,17 @@ export default function App(): JSX.Element {
   const [isTyping, setIsTyping] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [openPanel, setOpenPanel] = useState<PanelId | null>(null);
+  const [audience, setAudience] = useState<Audience>(() => loadAudience());
 
   const typingTimeoutRef = useRef<number | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  const suggestions = useMemo(() => getSuggestedQuestions(6), []);
+  const suggestions = useMemo(() => suggestionsForAudience(audience), [audience]);
+
+  const handleAudienceChange = (next: Audience) => {
+    setAudience(next);
+    saveAudience(next);
+  };
 
   const messages = active?.messages ?? [];
   const isEmpty = messages.length === 0;
@@ -137,35 +133,32 @@ export default function App(): JSX.Element {
         ? activeId
         : createConversation();
 
-    addMessage(conversationId, {
+    // Snapshot synchrone du fil (l'état React n'est pas encore à jour après addMessage).
+    const priorMessages =
+      activeId === conversationId && active
+        ? active.messages
+        : (conversations.find((c) => c.id === conversationId)?.messages ?? []);
+    const userMessage: ChatMessageData = {
       id: newId(),
       role: "user",
       content: question,
       timestamp: Date.now(),
-    });
+    };
+    const priorHistory = [...priorMessages, userMessage];
+
+    addMessage(conversationId, userMessage);
 
     setIsTyping(true);
     const delay = TYPING_MIN_MS + Math.random() * TYPING_SPREAD_MS;
     typingTimeoutRef.current = window.setTimeout(() => {
-      const results = searchKb(question, 3);
-      const reply: ChatMessageData =
-        results.length === 0
-          ? {
-              id: newId(),
-              role: "assistant",
-              content: NO_RESULT_MESSAGE,
-              timestamp: Date.now(),
-            }
-          : {
-              id: newId(),
-              role: "assistant",
-              content:
-                results[0].score < 0.15
-                  ? "Voici les fiches les plus proches de votre question :"
-                  : "Voici ce que prévoit la réglementation (base à jour : juillet 2026) :",
-              entries: results.map(({ entry, domain }) => ({ entry, domain })),
-              timestamp: Date.now(),
-            };
+      const result = answerChat(question, priorHistory, audience);
+      const reply: ChatMessageData = {
+        id: newId(),
+        role: "assistant",
+        content: result.content,
+        entries: result.entries.length > 0 ? result.entries : undefined,
+        timestamp: Date.now(),
+      };
       addMessage(conversationId, reply);
       setIsTyping(false);
       typingTimeoutRef.current = null;
@@ -205,28 +198,31 @@ export default function App(): JSX.Element {
                 FiscChat
               </p>
               <p className="hidden text-xs leading-tight text-[#26211B]/50 sm:block">
-                Fiscalité française · CGI &amp; BOFiP
+                Particuliers &amp; pros · CGI · BOFiP · JP
               </p>
             </div>
           </div>
 
-          <nav
-            aria-label="Informations sur l'application"
-            className="ml-auto flex items-center gap-1"
-          >
-            {PANELS.map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setOpenPanel(id)}
-                title={label}
-                aria-label={label}
-                className="flex h-9 w-9 items-center justify-center rounded-xl text-[#26211B]/60 transition-colors hover:bg-[#1F5C4B]/10 hover:text-[#1F5C4B]"
-              >
-                <Icon className="h-[18px] w-[18px]" />
-              </button>
-            ))}
-          </nav>
+          <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+            <AudienceToggle value={audience} onChange={handleAudienceChange} />
+            <nav
+              aria-label="Informations sur l'application"
+              className="flex items-center gap-1"
+            >
+              {PANELS.map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setOpenPanel(id)}
+                  title={label}
+                  aria-label={label}
+                  className="flex h-9 w-9 items-center justify-center rounded-xl text-[#26211B]/60 transition-colors hover:bg-[#1F5C4B]/10 hover:text-[#1F5C4B]"
+                >
+                  <Icon className="h-[18px] w-[18px]" />
+                </button>
+              ))}
+            </nav>
+          </div>
         </header>
 
         {/* Zone de chat scrollable */}
@@ -238,12 +234,16 @@ export default function App(): JSX.Element {
               </div>
               <div className="space-y-2">
                 <h1 className="text-2xl font-semibold tracking-tight">
-                  Votre assistant fiscalité française
+                  {audience === "pro"
+                    ? "Revue fiscale Pro — ancrée textes & JP"
+                    : "Votre assistant fiscalité française"}
                 </h1>
                 <p className="text-sm leading-relaxed text-[#26211B]/60">
-                  CGI · BOFiP · base à jour juillet 2026 — 100% local, aucune
-                  donnée transmise
+                  {audience === "pro"
+                    ? "Règle · textes · jurisprudence · arbitrages de dossier — sans LLM cloud"
+                    : "Réponses, optimisations courantes et décisions utiles — 100 % local"}
                 </p>
+                <p className="text-[11px] text-[#26211B]/40">{coverageSummaryLine()}</p>
               </div>
               <SuggestionChips
                 suggestions={suggestions}
@@ -266,8 +266,9 @@ export default function App(): JSX.Element {
           <div className="mx-auto w-full max-w-3xl">
             <ChatInput onSend={handleSend} disabled={isTyping} />
             <p className="mt-2 text-center text-xs text-[#26211B]/45">
-              FiscChat est un outil d'information — il ne remplace pas un
-              conseil professionnel. Vérifiez toujours les sources officielles.
+              Mode {audience === "pro" ? "Professionnel" : "Particulier"} — outil
+              d&apos;information (pas un avis signé). Optimisations = arbitrages
+              légaux documentés ; JP à lire dans le texte officiel.
             </p>
           </div>
         </footer>
