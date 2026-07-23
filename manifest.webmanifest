@@ -1,0 +1,20 @@
+{
+  "name": "FiscChat — Fiscalité FR",
+  "short_name": "FiscChat",
+  "description": "Assistant fiscalité française (CGI & BOFiP), 100 % local : aucune donnée transmise.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#1F5C4B",
+  "background_color": "#FAF7F2",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
