@@ -7,6 +7,14 @@ function section(title: string) {
   console.log("\n===", title, "===");
 }
 
+const greet = answerChat("bonjour", [], "particulier");
+section("Greeting");
+if (greet.intentKind !== "greeting" || !greet.content.toLowerCase().includes("bonjour")) {
+  console.error("FAIL greeting", greet.intentKind, greet.content.slice(0, 120));
+  process.exit(1);
+}
+console.log("ok", greet.intentKind);
+
 const q1 = answerChat("Quel est le barème IR 2026 ?", [], "particulier");
 section("IR particulier");
 console.log("top", q1.entries.map((e) => e.entry.id).join(", "));

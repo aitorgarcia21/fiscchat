@@ -14,8 +14,35 @@ const DOMAIN_PATTERNS: { domain: CorpusDomain; re: RegExp }[] = [
   { domain: "procedure", re: /\b(d[eé]claration|calendrier|d[eé]lai|retard|paiement|mensualisation|espace particulier)\b/i },
 ];
 
+/** Salutations / politesse pure (pas une question fiscale). */
+const GREETING_RE =
+  /^(bonjour|bonsoir|salut|hello|hi|hey|coucou|yo|bonne\s+(journ[eé]e|soir[eé]e|nuit)|hello\s+fiscchat|salut\s+fiscchat)[\s!?.…,;:]*$/i;
+
+const THANKS_RE =
+  /^(merci(\s+beaucoup)?|thanks|thank\s+you|nickel|parfait|super|top|ok|d['’]accord|a\+|à\+|au\s+revoir|bye|ciao)[\s!?.…,;:]*$/i;
+
+const META_RE =
+  /^(qui\s+es[- ]tu|c['’]est\s+quoi|que\s+peux[- ]tu|comment\s+[cç]a\s+marche|aide|help|pr[eé]sente[- ]toi)[\s!?.…]*$/i;
+
 export function detectIntent(text: string): ChatIntent {
   const t = text.trim();
+
+  // Politesse en premier — avant tout matching fiscal.
+  if (t.length > 0 && t.length < 80) {
+    if (GREETING_RE.test(t) || /^(bonjour|bonsoir|salut)\b/i.test(t) && t.length < 40 && !/\b(imp[oô]t|tva|tmi|bar[eè]me|d[eé]claration|is\b)\b/i.test(t)) {
+      // « Bonjour » seul ou « Bonjour ! » / « Bonjour FiscChat »
+      if (!/\b(imp[oô]t|tva|tmi|bar[eè]me|d[eé]claration|donation|contr[oô]le|franchise|is\b|ir\b)\b/i.test(t)) {
+        return { kind: "greeting", domains: ["transversal"] };
+      }
+    }
+    if (THANKS_RE.test(t)) {
+      return { kind: "thanks", domains: ["transversal"] };
+    }
+    if (META_RE.test(t)) {
+      return { kind: "meta", domains: ["transversal"] };
+    }
+  }
+
   const domains: CorpusDomain[] = [];
   for (const { domain, re } of DOMAIN_PATTERNS) {
     if (re.test(t) && !domains.includes(domain)) domains.push(domain);

@@ -20,6 +20,7 @@ import {
 import { playbooksFor } from "@/data/corpus/playbooks";
 import { coverageSummaryLine } from "@/data/corpus/currency";
 import type { Audience } from "./audience";
+import { suggestionsForAudience } from "./audience";
 import { buildThreadContext, expandQuery } from "./context";
 import { composeAnswer } from "./compose";
 import { detectIntent, intentQueryBoost } from "./intent";
@@ -68,6 +69,76 @@ function domainBoost(query: string, domains: string[]): string {
   return extra ? `${query} ${extra}` : query;
 }
 
+function emptyResult(
+  content: string,
+  audience: Audience,
+  intentKind: string,
+  expandedQuery: string,
+): ChatEngineResult {
+  return {
+    content,
+    entries: [],
+    anchors: [],
+    caseLaw: [],
+    confidence: 1,
+    expandedQuery,
+    domainFocus: "none",
+    audience,
+    intentKind,
+  };
+}
+
+function composeGreeting(audience: Audience): string {
+  const tips = suggestionsForAudience(audience).slice(0, 4);
+  const mode =
+    audience === "pro"
+      ? "mode **Professionnel** (revue de dossier : textes · JP · arbitrages)"
+      : "mode **Particulier** (réponses claires + optimisations courantes)";
+  const lines = [
+    "Bonjour — bienvenue sur **FiscChat**, assistant d’information sur la fiscalité française.",
+    "",
+    `Vous êtes en ${mode}. Basculez le profil en haut à droite si besoin.`,
+    "",
+    "Posez votre question en langage naturel, par exemple :",
+    ...tips.map((t) => `- *${t.question}*`),
+    "",
+    "Vous pouvez aussi demander : « quelles optimisations ? », « y a-t-il de la JP ? », « points de contrôle ».",
+    "",
+    "_Outil d’information — ne remplace pas un conseil fiscal personnalisé._",
+  ];
+  return lines.join("\n");
+}
+
+function composeThanks(audience: Audience): string {
+  return [
+    "Avec plaisir.",
+    "",
+    audience === "pro"
+      ? "Pour la suite : un autre point de revue, un article CGI/LPF, ou une question de procédure ?"
+      : "N’hésitez pas si vous avez une autre question (barème, crédit d’impôt, TVA, donation…).",
+    "",
+    "_Pensez à vérifier les sources officielles pour votre situation._",
+  ].join("\n");
+}
+
+function composeMeta(audience: Audience): string {
+  return [
+    "Je suis **FiscChat** : un chat fiscal **100 % local** (pas de LLM cloud).",
+    "",
+    "Je m’appuie sur :",
+    "- des **fiches** multi-domaines (IR, IS, TVA, patrimoine, contrôle, BOFiP) ;",
+    "- des **textes scellés** CGI/LPF (identifiants IFG + empreintes) ;",
+    "- de la **jurisprudence** (ECLI) quand elle est indexée ;",
+    "- des **playbooks d’arbitrages** légaux fréquents.",
+    "",
+    audience === "pro"
+      ? "En mode Pro, les réponses sont structurées pour une revue de dossier."
+      : "En mode Particulier, j’explique simplement et je propose des choix courants.",
+    "",
+    "Essayez par ex. : « barème IR 2026 », « frais réels ou 10 % », « délai de reprise ».",
+  ].join("\n");
+}
+
 export function answerChat(
   userText: string,
   history: ChatMessageData[] = [],
@@ -76,6 +147,18 @@ export function answerChat(
   const ctx = buildThreadContext(history);
   const intent = detectIntent(userText);
   const effectiveAudience = audience;
+
+  // Salutations / mercis / méta — ne pas lancer une recherche fiscale vide.
+  if (intent.kind === "greeting") {
+    return emptyResult(composeGreeting(effectiveAudience), effectiveAudience, "greeting", userText);
+  }
+  if (intent.kind === "thanks") {
+    return emptyResult(composeThanks(effectiveAudience), effectiveAudience, "thanks", userText);
+  }
+  if (intent.kind === "meta") {
+    return emptyResult(composeMeta(effectiveAudience), effectiveAudience, "meta", userText);
+  }
+
   const expandedQuery = expandQuery(userText, ctx);
   const boost = intentQueryBoost(intent);
   const q1 = domainBoost(

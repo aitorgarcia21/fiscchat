@@ -50,6 +50,9 @@ export interface CoverageSnapshot {
 
 export interface ChatIntent {
   kind:
+    | "greeting"
+    | "thanks"
+    | "meta"
     | "rule"
     | "optimize"
     | "caselaw"
